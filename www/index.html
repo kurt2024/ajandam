@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Kurt27 Uygulamam</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #090d16; color: #f1f5f9; padding: 16px; display: flex; justify-content: center; }
+    #app { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px; }
+    h2 { margin: 0; font-size: 1.25rem; color: #38bdf8; border-bottom: 1px solid #1e293b; padding-bottom: 8px; }
+    p { margin: 0; font-size: 0.9rem; color: #cbd5e1; line-height: 1.5; }
+    input { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #334155; background: #111827; color: #fff; font-size: 0.95rem; }
+    button { width: 100%; padding: 12px 16px; border-radius: 12px; border: none; background: linear-gradient(135deg, #06b6d4, #2563eb); color: #fff; font-weight: 600; font-size: 0.95rem; cursor: pointer; }
+    .card { background: #111827; border: 1px solid rgba(6,182,212,0.35); border-radius: 14px; padding: 12px; }
+    .card-title { font-weight: 700; color: #38bdf8; font-size: 0.85rem; margin-bottom: 4px; }
+    .log { font-family: monospace; font-size: 0.78rem; color: #94a3b8; background: #0b101d; padding: 10px; border-radius: 10px; max-height: 140px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+<script>
+(function(){
+  if (window.__kurt27NativeBridgeInstalled) return;
+  window.__kurt27NativeBridgeInstalled = true;
+  function isNativeAndroid() {
+    return !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform === 'android'));
+  }
+  async function blobOrUrlToBase64(url) {
+    if (url.startsWith('data:')) {
+      const idx = url.indexOf(',');
+      return idx !== -1 ? url.slice(idx + 1) : '';
+    }
+    const res = await fetch(url);
+    const blob = await res.blob();
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const r = String(reader.result || '');
+        const comma = r.indexOf(',');
+        resolve(comma !== -1 ? r.slice(comma + 1) : r);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+  async function saveAndShareNative(url, filename) {
+    const plugins = window.Capacitor && window.Capacitor.Plugins ? window.Capacitor.Plugins : {};
+    const Filesystem = plugins.Filesystem;
+    const Share = plugins.Share;
+    if (!Filesystem) return false;
+    try {
+      const safeName = (filename || ('cikti_' + Date.now() + '.pdf')).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const base64Data = await blobOrUrlToBase64(url);
+      const writeRes = await Filesystem.writeFile({
+        path: safeName,
+        data: base64Data,
+        directory: 'CACHE'
+      });
+      if (Share && Share.share) {
+        await Share.share({
+          title: safeName,
+          text: safeName,
+          url: writeRes.uri,
+          dialogTitle: 'Dosyayı Kaydet veya Paylaş'
+        });
+      }
+      return true;
+    } catch (err) {
+      console.error('Kurt27 Native Dosya Köprüsü Hatası:', err);
+      return false;
+    }
+  }
+  document.addEventListener('click', function(e) {
+    if (!isNativeAndroid()) return;
+    const a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+    if (!a) return;
+    const href = a.getAttribute('href') || a.href || '';
+    if (href.startsWith('blob:') || href.startsWith('data:')) {
+      e.preventDefault();
+      e.stopPropagation();
+      saveAndShareNative(href, a.getAttribute('download') || 'dosya');
+    }
+  }, true);
+  const origAnchorClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function() {
+    if (isNativeAndroid() && (this.hasAttribute('download') || (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:'))))) {
+      const href = this.href || this.getAttribute('href') || '';
+      if (href.startsWith('blob:') || href.startsWith('data:')) {
+        saveAndShareNative(href, this.getAttribute('download') || 'kurt27_cikti');
+        return;
+      }
+    }
+    return origAnchorClick.apply(this, arguments);
+  };
+  const origWinOpen = window.open;
+  window.open = function(url) {
+    if (isNativeAndroid() && typeof url === 'string' && (url.startsWith('blob:') || url.startsWith('data:'))) {
+      saveAndShareNative(url, 'kurt27_belge.pdf');
+      return null;
+    }
+    return origWinOpen.apply(this, arguments);
+  };
+})();
+</script>
+  <script>
+    const KURT27_SOURCE = "import kivy\r\nfrom kivy.app import App\r\nfrom kivymd.app import MDApp\r\nfrom kivy.uix.boxlayout import BoxLayout\r\nfrom kivy.uix.label import Label\r\nfrom kivy.uix.scrollview import ScrollView\r\nfrom kivy.uix.textinput import TextInput\r\nfrom kivy.core.window import Window\r\nfrom kivymd.uix.button import MDFloatingActionButton, MDIconButton\r\nfrom kivy.uix.popup import Popup\r\nfrom kivy.uix.image import Image\r\n\r\nimport webbrowser\r\n\r\nclass MAKALEARA(MDApp):\r\n    def build(self):\r\n        # Ana düzen\r\n        layout = BoxLayout(orientation='vertical')\r\n\r\n        \r\n        # Arka plan rengi\r\n        Window.clearcolor = (0.9, 0.9, 0.9, 1)\r\n\r\n        \r\n        \r\n        # Başlık etiketi\r\n        title_label = Label(text='MAKALE TARA', size_hint=(1, 0.1))\r\n        layout.add_widget(title_label)\r\n        \r\n        # Ara kutusu\r\n        self.search_input = TextInput(text='', size_hint=(1, 0.3), multiline=True)  \r\n        layout.add_widget(self.search_input)\r\n        \r\n        # Ara butonu\r\n        search_button = MDFloatingActionButton(icon='magnify', pos_hint={'center_x': 0.5}, size_hint=(None, None), size=(50, 50))\r\n        search_button.bind(on_press=self.search_articles)\r\n        layout.add_widget(search_button)\r\n\r\n        # OKUL butonu\r\n        school_button = MDFloatingActionButton(icon='school', pos_hint={'right': 1, 'y': 0.1}, size_hint=(None, None), size=(50, 50))\r\n        school_button.bind(on_press=self.go_to_school_website)\r\n        layout.add_widget(school_button)\r\n\r\n        # Hastane butonu\r\n        hospital_button = MDFloatingActionButton(icon='hospital', pos_hint={'right': 1, 'y': 0.2}, size_hint=(None, None), size=(50, 50))\r\n        hospital_button.bind(on_press=self.go_to_hospital_website)\r\n        layout.add_widget(hospital_button)\r\n\r\n        # E-devlet butonu\r\n        edevlet_button = MDFloatingActionButton(icon='office-building', pos_hint={'right': 1, 'y': 0.3}, size_hint=(None, None), size=(50, 50))\r\n        edevlet_button.bind(on_press=self.go_to_edevlet_website)\r\n        layout.add_widget(edevlet_button)\r\n\r\n        # Teknoloji haberleri butonu\r\n        tech_news_button = MDFloatingActionButton(icon='newspaper', pos_hint={'right': 1, 'y': 0.4}, size_hint=(None, None), size=(50, 50))\r\n        tech_news_button.bind(on_press=self.go_to_tech_news_website)\r\n        layout.add_widget(tech_news_button)\r\n        \r\n        # Epey samsung telefonlar butonu\r\n        epey_telefon_button = MDFloatingActionButton(icon='cellphone-android', pos_hint={'right': 1, 'y': 0.5}, size_hint=(None, None), size=(50, 50))\r\n        epey_telefon_button.bind(on_press=self.go_to_epey_telefon_website)\r\n        layout.add_widget(epey_telefon_button)\r\n\r\n        # Sosyal medya butonları\r\n        social_buttons_layout = BoxLayout(size_hint=(1, None), height=50, spacing=10)\r\n        \r\n        youtube_button = MDFloatingActionButton(icon='youtube', size_hint=(None, None), size=(50, 50), md_bg_color=(1, 0, 0, 1), pos_hint={'right': 1})\r\n        youtube_button.bind(on_press=lambda x: self.open_url(\"https://www.youtube.com/channel/UCDrORcZhtyUQzzqWnjKUFiQ\"))\r\n        social_buttons_layout.add_widget(youtube_button)\r\n\r\n        instagram_button = MDFloatingActionButton(icon='instagram', size_hint=(None, None), size=(50, 50), md_bg_color=(1, 0, 1, 1), pos_hint={'right': 1})\r\n        instagram_button.bind(on_press=lambda x: self.open_url(\"https://www.instagram.com/_fikret_kurt/\"))\r\n        social_buttons_layout.add_widget(instagram_button)\r\n\r\n        facebook_button = MDFloatingActionButton(icon='facebook', size_hint=(None, None), size=(50, 50), md_bg_color=(0, 0, 1, 1), pos_hint={'right': 1})\r\n        facebook_button.bind(on_press=lambda x: self.open_url(\"https://www.facebook.com/belengaz2009?locale=tr_TR\"))\r\n        social_buttons_layout.add_widget(facebook_button)\r\n        layout.add_widget(social_buttons_layout)\r\n        \r\n        # Makale listesi\r\n        self.scrollview = ScrollView(size_hint=(1, 0.2))\r\n        self.article_list = BoxLayout(orientation='vertical', size_hint_y=None)\r\n        self.article_list.bind(minimum_height=self.article_list.setter('height'))\r\n        self.scrollview.add_widget(self.article_list)\r\n        layout.add_widget(self.scrollview)\r\n\r\n        # Çıkış butonu\r\n        exit_button = MDFloatingActionButton(icon='exit-to-app', pos_hint={'right': 1, 'y': 0.7}, size_hint=(None, None), size=(50, 50))\r\n        exit_button.bind(on_press=self.exit_app)\r\n        layout.add_widget(exit_button)\r\n\r\n        return layout\r\n    \r\n    def search_articles(self, instance):\r\n        keyword = self.search_input.text\r\n        \r\n        sources = [\r\n            ('PUBMED', f'https://pubmed.ncbi.nlm.nih.gov/?term={keyword}&filter=datesearch.y_5'),\r\n            ('DERGİPARK', f'https://dergipark.org.tr/tr/search?q={keyword}&section=articles'),\r\n            ('SCİENCEDİRECT', f'https://www.sciencedirect.com/search?qs={keyword}'),\r\n            ('GOOGLE AKADEMİK', f'https://scholar.google.com/scholar?hl=tr&as_sdt=0%2C5&q={keyword}&btnG='),\r\n            ('RESEARCH', f'https://www.researchgate.net/search.Search.html?query={keyword}&type=publication')\r\n        ]\r\n        \r\n        for source, url in sources:\r\n            self.open_all_pages(url)\r\n    \r\n    def open_all_pages(self, url):\r\n        webbrowser.open(url)\r\n\r\n    def go_to_school_website(self, instance):\r\n        school_url = \"https://sbf.kastamonu.edu.tr/\"\r\n        webbrowser.open(school_url)\r\n\r\n    def go_to_hospital_website(self, instance):\r\n        hospital_url = \"https://karadenizereglidh.saglik.gov.tr/\"\r\n        webbrowser.open(hospital_url)\r\n\r\n    def go_to_edevlet_website(self, instance):\r\n        edevlet_url = \"https://www.turkiye.gov.tr/\"\r\n        webbrowser.open(edevlet_url)\r\n\r\n    def go_to_tech_news_website(self, instance):\r\n        tech_news_url = \"https://shiftdelete.net/yapay-zeka\"\r\n        webbrowser.open(tech_news_url)\r\n        \r\n    def go_to_epey_telefon_website(self, instance):\r\n        epey_telefon_url = \"https://www.epey.com/akilli-telefonlar/e/YToyOntzOjU6Im1hcmthIjthOjE6e2k6MDtzOjE6IjEiO31zOjQ6Im96ZWwiO2E6MTp7aTowO3M6Nzoic2F0aXN0YSI7fX1fTjs=/\"\r\n        webbrowser.open(epey_telefon_url)\r\n\r\n    def open_url(self, url):\r\n        webbrowser.open(url)\r\n\r\n    def exit_app(self, instance):\r\n        App.get_running_app().stop()\r\n\r\nif __name__ == '__main__':\r\n    MAKALEARA().run()\r\n";
+    const appEl = document.getElementById('app');
+    const inputs = {};
+    const pins = {};
+    const logEl = document.createElement('div'); logEl.className = 'log';
+    function log(m) { const d = document.createElement('div'); d.textContent = '> ' + m; logEl.appendChild(d); if(!logEl.parentNode) appEl.appendChild(logEl); }
+    function makePdfBytes(title, body) {
+      const clean = (s) => String(s||'').replace(/ğ/g,'g').replace(/Ğ/g,'G').replace(/ü/g,'u').replace(/Ü/g,'U').replace(/ş/g,'s').replace(/Ş/g,'S').replace(/ı/g,'i').replace(/İ/g,'I').replace(/ö/g,'o').replace(/Ö/g,'O').replace(/ç/g,'c').replace(/Ç/g,'C').replace(/[^\x20-\x7E\n]/g,'?');
+      const esc = (s) => s.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+      let st = 'BT\n/F1 16 Tf\n50 780 Td\n(' + esc(clean(title)) + ') Tj\n/F1 11 Tf\n0 -28 Td\n';
+      clean(body).split(/\r?\n/).forEach(l => { st += '(' + esc(l) + ') Tj\n0 -16 Td\n'; });
+      st += 'ET';
+      const objs = ['1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n','2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n','3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n','4 0 obj\n<< /Length '+st.length+' >>\nstream\n'+st+'\nendstream\nendobj\n','5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n'];
+      let pdf = '%PDF-1.4\n'; const offs = [0]; objs.forEach(o => { offs.push(pdf.length); pdf += o; });
+      const xref = pdf.length; pdf += 'xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';
+      for(let i=1;i<offs.length;i++) pdf += String(offs[i]).padStart(10,'0')+' 00000 n \n';
+      pdf += 'trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+      const u8 = new Uint8Array(pdf.length); for(let i=0;i<pdf.length;i++) u8[i] = pdf.charCodeAt(i)&0xFF; return u8;
+    }
+    function dlBlob(name, blob) { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); }
+    const runtime = {
+      yazdır: (...a) => log(a.join(' ')),
+      sayı: (v) => Number(v) || 0,
+      metin: (v) => String(v ?? ''),
+      yuvarla: (n, d=0) => Math.round(Number(n)*Math.pow(10,d))/Math.pow(10,d),
+      ekran: {
+        baslik: (t) => { const h = document.createElement('h2'); h.textContent = t; appEl.appendChild(h); },
+        metin: (t) => { const p = document.createElement('p'); p.textContent = t; appEl.appendChild(p); },
+        giris: (id, ph='') => { const i = document.createElement('input'); i.placeholder = ph; inputs[id] = i; appEl.appendChild(i); },
+        oku: (id) => inputs[id] ? inputs[id].value : '',
+        buton: (lbl, fn) => { const b = document.createElement('button'); b.textContent = lbl; b.onclick = () => fn && fn(); appEl.appendChild(b); },
+        kart: (t, b) => { let c = appEl.querySelector('.card'); if(!c){ c=document.createElement('div'); c.className='card'; appEl.appendChild(c); } c.innerHTML='<div class="card-title">'+t+'</div><div>'+b+'</div>'; },
+        bildirim: (m) => log('[BİLDİRİM] ' + m)
+      },
+      dosya: {
+        kaydet: (f, c) => dlBlob(f||'cikti.txt', new Blob([String(c)], {type:'text/plain;charset=utf-8'})),
+        pdf: (f, t, b) => dlBlob(f||'rapor.pdf', new Blob([makePdfBytes(t, b)], {type:'application/pdf'}))
+      },
+      pin: (n) => ({ yak:()=>{pins[n]=1; log('Pin '+n+' AÇIK');}, sondur:()=>{pins[n]=0; log('Pin '+n+' KAPALI');}, pwm:(v)=>{pins[n]=v; log('Pin '+n+' PWM:'+v);}, oku:()=>Boolean(pins[n]) }),
+      ses: { konus:(t)=>{ try{ const u=new SpeechSynthesisUtterance(t); u.lang='tr-TR'; speechSynthesis.speak(u); }catch(e){} }, bip:()=>{} },
+      hafıza: { kaydet:(k,v)=>localStorage.setItem('k27_'+k,String(v)), oku:(k)=>localStorage.getItem('k27_'+k)||'', sil:(k)=>localStorage.removeItem('k27_'+k) }
+    };
+    log('Uygulama hazır: ' + document.title);
+  </script>
+</body>
+</html>
